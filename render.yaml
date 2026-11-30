@@ -1,0 +1,67 @@
+# Render Blueprint for the free Week 3 route.
+# Apply this from https://dashboard.render.com/blueprints with your own repo:
+#   https://github.com/kabeer09/undercover_ap.git
+# All three services deploy from the Copilot build on week3day5-copilot.
+# Values marked sync: false are set in Render's dashboard, not in this file.
+
+services:
+  - type: web
+    name: undercover-ap
+    runtime: python
+    plan: free
+    region: oregon
+    branch: week3day5-copilot
+    buildCommand: uv sync --frozen --only-group server && npm ci --ignore-scripts && npm run build
+    startCommand: uv run --no-sync uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: UNDERCOVER_API_KEY
+        sync: false
+      - key: MODEL_NAME
+        value: openrouter/free
+      - key: UNDERCOVER_AGENT
+        sync: false
+      - key: UNDERCOVER_COPILOT
+        sync: false
+
+  - type: web
+    name: undercover-agent
+    runtime: python
+    plan: free
+    region: oregon
+    branch: week3day5-copilot
+    buildCommand: uv sync --frozen --only-group runtime --only-group context
+    startCommand: uv run --no-sync python -m context & uv run --no-sync uvicorn agent.entrypoint:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ping
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: UNDERCOVER_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: UNDERCOVER_API
+        value: https://undercover-ap.onrender.com
+
+  - type: web
+    name: undercover-copilot
+    runtime: python
+    plan: free
+    region: oregon
+    branch: week3day5-copilot
+    buildCommand: uv sync --frozen --only-group runtime --only-group context
+    startCommand: uv run --no-sync python -m context & uv run --no-sync uvicorn agent.copilot.entrypoint:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ping
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: UNDERCOVER_API
+        value: https://undercover-ap.onrender.com
