@@ -186,3 +186,12 @@ it("renders short markdown tables and links", () => {
   expect(screen.getByRole("table")).toBeTruthy();
   expect(screen.getByRole("link", { name: "CLM-1003" })).toBeTruthy();
 });
+
+it("renders a final paragraph with no trailing newline", () => {
+  render(
+    <MemoryRouter>
+      <Markdown text={"**One claim** needs you\n\nAsk Dana to sign off"} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText(/Ask Dana to sign off/)).toBeTruthy();
+});

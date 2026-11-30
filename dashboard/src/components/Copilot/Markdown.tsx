@@ -135,6 +135,7 @@ function paragraph(lines: string[], index: number): [ReactNode, number] {
   const words: string[] = [];
   let next = index;
   while (
+    next < lines.length &&
     lines[next].trim() !== "" &&
     !lines[next].startsWith("|") &&
     !lines[next].startsWith("- ") &&
