@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
+import { CopilotSidebar } from "./Copilot/CopilotSidebar";
 import { Header } from "./Header";
 
-// Every signed-in page's frame: the header, then the page itself.
+// Every signed-in page's frame: the header, the page and the Copilot sidebar.
 export function PageFrame({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
       <Header />
-      <main className="page">{children}</main>
+      <div className="page-frame">
+        <main className="page">{children}</main>
+        <CopilotSidebar />
+      </div>
     </>
   );
 }

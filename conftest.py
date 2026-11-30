@@ -11,10 +11,11 @@ from fastapi.testclient import TestClient
 from openrouter import OpenRouter
 
 from agent import identity
+from agent.copilot.memory import MEMORY_ID as COPILOT_MEMORY_ID
 from agent.direct import CONTEXT_URL
 from agent.gateway import GATEWAY_URL
 from agent.memory import MEMORY_ID
-from backend import agent_service, auth, judge
+from backend import agent_service, auth, copilot_service, judge
 from backend.dashboard import DashboardFiles
 from backend.dashboard import mount as dashboard_mount
 from backend.database import engine, seed
@@ -67,6 +68,9 @@ def no_aws(tmp_path, monkeypatch):
         MEMORY_ID,
         agent_service.AGENT,
         agent_service.RUNTIME,
+        copilot_service.COPILOT,
+        copilot_service.RUNTIME,
+        COPILOT_MEMORY_ID,
     )
     on_runtime = [name for name in os.environ if name.startswith(identity.PREFIX)]
     for name in (*ours, *on_runtime, "AWS_PROFILE", "AWS_SESSION_TOKEN", "AWS_REGION"):
@@ -152,6 +156,33 @@ def agent_calls(agent_answers):
         return httpx.Response(200, json={"accepted": True})
 
     agent_answers(accept)
+    return calls
+
+
+@pytest.fixture
+def copilot_answers(monkeypatch):
+    """Answer the backend's calls to the Copilot on the laptop with a handler of
+    the test's own, in place of the Copilot's AgentCore app."""
+
+    def answer_with(handler):
+        transport = httpx.MockTransport(handler)
+        monkeypatch.setattr(
+            copilot_service, "copilot", httpx.Client(transport=transport)
+        )
+
+    return answer_with
+
+
+@pytest.fixture(autouse=True)
+def copilot_calls(copilot_answers):
+    """Stand in for the Copilot, taking every turn and recording its payload."""
+    calls: list[object] = []
+
+    def accept(request: httpx.Request) -> httpx.Response:
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, json={"accepted": True})
+
+    copilot_answers(accept)
     return calls
 
 

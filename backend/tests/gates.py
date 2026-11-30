@@ -82,4 +82,65 @@ HANDLER_OPERATIONS = {
     "stop_round": ("POST", f"{ROUND}/stop", None),
     "approve_proposal": ("POST", f"{PROPOSAL}/approval", None),
     "reject_proposal": ("POST", f"{PROPOSAL}/rejection", {"reason": "Too broad"}),
+    "create_copilot_conversation": ("POST", "/api/copilot/conversations", None),
+    "list_copilot_conversations": ("GET", "/api/copilot/conversations", None),
+    "get_copilot_conversation": (
+        "GET",
+        "/api/copilot/conversations/conversation-1",
+        None,
+    ),
+    "post_copilot_message": (
+        "POST",
+        "/api/copilot/conversations/conversation-1/messages",
+        {"message": "What needs me today?"},
+    ),
+    "answer_copilot_confirmation": (
+        "POST",
+        "/api/copilot/conversations/conversation-1/answer",
+        {"answer": "sign_off"},
+    ),
+    "record_copilot_step": (
+        "POST",
+        "/api/copilot/conversations/conversation-1/turns/turn-1/steps",
+        {
+            "kind": "claims",
+            "tool": "get_claim",
+            "input": "CLM-1001",
+            "result": "ok",
+            "state": "done",
+            "seconds": 1.0,
+            "sources": [],
+        },
+    ),
+    "pause_copilot_turn": (
+        "POST",
+        "/api/copilot/conversations/conversation-1/turns/turn-1/pause",
+        {
+            "confirmation": {
+                "claim_id": "CLM-1001",
+                "customer_name": "Maya Patel",
+                "payout": 1350.0,
+                "reason": "Delay",
+            }
+        },
+    ),
+    "finish_copilot_turn": (
+        "POST",
+        "/api/copilot/conversations/conversation-1/turns/turn-1/finish",
+        {"answer": "Done.", "model_calls": 2, "cost": 0.01, "seconds": 3.0},
+    ),
+    "fail_copilot_turn": (
+        "POST",
+        "/api/copilot/conversations/conversation-1/turns/turn-1/failure",
+        {"reason": "It went wrong"},
+    ),
+    "get_copilot_config": ("GET", "/api/copilot/config", None),
+    "find_copilot_customer": ("GET", "/api/copilot/customers/Maya", None),
+    "get_over_limit_payments": ("GET", "/api/copilot/over-limit-payments", None),
+    "start_copilot_dispatch": ("POST", "/api/copilot/dispatches", {"agents": 3}),
+    "start_copilot_evaluation": (
+        "POST",
+        "/api/copilot/evaluations",
+        {"evaluation_set": "held_out", "tiny": False, "agents": 5},
+    ),
 }

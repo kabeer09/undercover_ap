@@ -4,6 +4,7 @@ AGENTCORE_CREDENTIAL_<NAME>_NAME, and the agent fetches each one's value into th
 setting <NAME>, where .env puts it on the laptop."""
 
 import os
+from collections.abc import Iterable
 
 from bedrock_agentcore.identity.auth import requires_api_key
 
@@ -27,10 +28,13 @@ def on_runtime() -> bool:
     return bool(providers())
 
 
-def fetch_credentials() -> None:
+def fetch_credentials(names: Iterable[str] | None = None) -> None:
     """Fetch each credential's value from Identity into its setting. Identity reads
     the token Runtime sends with each request, so this runs while the agent handles
-    one."""
+    one. A caller may name the credentials it needs and fetch no others."""
+    wanted = None if names is None else set(names)
     for setting, provider in providers().items():
+        if wanted is not None and setting not in wanted:
+            continue
         fetch = requires_api_key(provider_name=provider)(lambda api_key: api_key)
         os.environ[setting] = fetch()

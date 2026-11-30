@@ -43,6 +43,10 @@ export function accessToken(): Promise<string | undefined> {
   return Promise.resolve(token);
 }
 
+export function renewForCopilot(): Promise<void> {
+  return Promise.resolve();
+}
+
 export function followSession(
   callback: (signedIn: boolean) => void,
 ): () => void {

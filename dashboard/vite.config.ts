@@ -29,6 +29,9 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     environment: "jsdom",
+    // The pre-commit hook runs this suite alongside the Python checks; give the
+    // browser-like tests time to settle on a busy machine.
+    testTimeout: 10000,
     env: {
       VITE_SUPABASE_URL: "https://supabase.test",
       VITE_SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",

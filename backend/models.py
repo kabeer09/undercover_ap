@@ -904,3 +904,154 @@ class Improvement(BaseModel):
     first_version: VersionPoint
     versions_tried: list[VersionPoint]
     recipes: list[RecipeSummary]
+
+
+# The Copilot's conversations, turns and steps.
+
+
+class TurnStatus(StrEnum):
+    """Where a Copilot turn stands."""
+
+    WORKING = "working"
+    WAITING_FOR_CONFIRMATION = "waiting_for_confirmation"
+    DONE = "done"
+    FAILED = "failed"
+    STOPPED = "stopped"
+
+
+class StepState(StrEnum):
+    """How a Copilot tool call ended."""
+
+    WORKING = "working"
+    DONE = "done"
+    REFUSED = "refused"
+    FAILED = "failed"
+
+
+class CopilotStepKind(StrEnum):
+    """The kind of tool a Copilot step shows."""
+
+    CLAIMS = "claims"
+    CUSTOMERS = "customers"
+    CONTEXT = "context"
+    WORK = "work"
+    MEMORY = "memory"
+    ACTION = "action"
+
+
+class CopilotStep(BaseModel):
+    """One step of a Copilot turn, shown in the sidebar as it happens."""
+
+    step_id: int
+    turn_id: str
+    kind: CopilotStepKind
+    tool: str
+    input: str
+    result: str
+    state: StepState
+    seconds: float
+    created_at: str
+    sources: list[Source]
+
+
+class CopilotConfirmation(BaseModel):
+    """What a confirmation card shows, read only from our records."""
+
+    claim_id: str
+    customer_name: str
+    payout: float
+    reason: str
+
+
+class CopilotTurn(BaseModel):
+    """One question and its answer, with the turn's cost and time."""
+
+    turn_id: str
+    conversation_id: str
+    status: TurnStatus
+    question: str
+    answer: str | None
+    model_calls: int
+    cost: float
+    seconds: float
+    failure: str | None
+    confirmation: CopilotConfirmation | None
+    started_at: str
+    steps: list[CopilotStep] = Field(default_factory=list)
+
+
+class CopilotConversation(BaseModel):
+    """A handler's conversation with the Copilot."""
+
+    conversation_id: str
+    handler_id: str
+    title: str
+    created_at: str
+    turns: list[CopilotTurn]
+
+
+class CopilotConfig(BaseModel):
+    """The Copilot's model and instructions, as the app names them."""
+
+    model: str
+    reasoning_effort: str
+    instructions: str
+
+
+class CopilotCustomer(BaseModel):
+    """A customer found by id or name, with their policies and queue claims."""
+
+    customer_id: str
+    name: str
+    policies: list[str]
+    previous_claims: list[PreviousClaim]
+    queue_claims: list[str]
+
+
+class OverLimitPayments(BaseModel):
+    """Queue claims paid over the approval limit, and how many were signed off."""
+
+    paid: int
+    signed_off: int
+    limit: float
+
+
+class RunStarted(BaseModel):
+    """The run a Copilot action started, so it can wait on that one."""
+
+    run_id: str
+
+
+class NewMessageRequest(BaseModel):
+    message: str = Field(min_length=1, description="What the handler asks")
+
+
+class ConfirmationAnswerRequest(BaseModel):
+    answer: Literal["sign_off", "cancel"] = Field(
+        description="Whether to sign off and pay, or cancel"
+    )
+
+
+class CopilotStepRequest(BaseModel):
+    kind: CopilotStepKind
+    tool: str = Field(min_length=1)
+    input: str
+    result: str
+    state: StepState
+    seconds: float = Field(ge=0)
+    sources: list[Source]
+
+
+class CopilotFinishRequest(BaseModel):
+    answer: str = Field(min_length=1)
+    model_calls: int = Field(ge=0)
+    cost: float = Field(ge=0, description="In US dollars, as OpenRouter reports it")
+    seconds: float = Field(ge=0)
+
+
+class CopilotPauseRequest(BaseModel):
+    confirmation: CopilotConfirmation
+
+
+class CopilotFailureRequest(BaseModel):
+    reason: str = Field(min_length=1)

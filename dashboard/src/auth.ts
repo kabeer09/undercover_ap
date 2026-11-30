@@ -30,6 +30,18 @@ export async function accessToken(): Promise<string | undefined> {
   return data.session?.access_token;
 }
 
+// Supabase sign-ins last an hour. Renew one with less than twenty minutes left,
+// before sending a Copilot message or an answer to its confirmation.
+const RENEW_WITHIN = 20 * 60;
+
+export async function renewForCopilot(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  const expiresAt = data.session?.expires_at;
+  if (expiresAt !== undefined && expiresAt - Date.now() / 1000 < RENEW_WITHIN) {
+    await supabase.auth.refreshSession();
+  }
+}
+
 // Tells the callback whether a handler is signed in, at once and again on each
 // sign-in and sign-out, until the function it returns is called.
 export function followSession(

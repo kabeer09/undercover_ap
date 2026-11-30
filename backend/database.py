@@ -392,6 +392,51 @@ work_times = Table(
     Column("started_at", Text, nullable=False),
     Column("seconds", Float, nullable=False),
 )
+# The Copilot's conversations, each belonging to the handler who started it, with
+# the turns in it and the steps the sidebar shows.
+copilot_conversations = Table(
+    "copilot_conversations",
+    metadata,
+    Column("conversation_id", Text, primary_key=True),
+    Column("handler_id", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+copilot_turns = Table(
+    "copilot_turns",
+    metadata,
+    Column("turn_id", Text, primary_key=True),
+    Column(
+        "conversation_id",
+        Text,
+        ForeignKey("copilot_conversations.conversation_id"),
+        nullable=False,
+    ),
+    Column("status", Text, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("answer", Text),
+    Column("model_calls", Integer, nullable=False),
+    Column("cost", Float, nullable=False),
+    Column("seconds", Float, nullable=False),
+    Column("failure", Text),
+    Column("confirmation", JSON),
+    Column("started_at", Text, nullable=False),
+    Column("heard_at", Text),
+)
+copilot_steps = Table(
+    "copilot_steps",
+    metadata,
+    Column("step_id", Integer, primary_key=True),
+    Column("turn_id", Text, ForeignKey("copilot_turns.turn_id"), nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("tool", Text, nullable=False),
+    Column("input", Text, nullable=False),
+    Column("result", Text, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("seconds", Float, nullable=False),
+    Column("sources", JSON, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
 
 
 class LabeledSet(NamedTuple):

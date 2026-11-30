@@ -17,6 +17,7 @@ from backend.calculation import (
     keep_calculation,
 )
 from backend.configuration import router as configuration
+from backend.copilot import router as copilot
 from backend.database import (
     claim_view,
     claims,
@@ -105,6 +106,7 @@ app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(runs)
 app.include_router(configuration)
 app.include_router(improvement)
+app.include_router(copilot)
 
 SignsOffOverTheLimit = Annotated[Handler, Depends(senior("sign this off"))]
 SendsBack = Annotated[Handler, Depends(senior("send this back"))]

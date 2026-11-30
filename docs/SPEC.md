@@ -80,6 +80,25 @@ The claim agent's instructions, model and reasoning effort make up one configura
 
 Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers, the plans, the handlers, the policy wording and the claims manual. The held-out claims in `data/evals/` are for evaluations and stay out of the queue. Data governance's seven files in `context/` are the context layer: the data dictionary, the glossary, the plans, the claim rules, the reference data, the policy wording and the claims manual, each naming its source. Our systems load the plans and the two documents from there, and nobody but data governance changes them.
 
+## The success criteria we agreed
+
+At the start of the pilot we agreed three measures of whether it is working. Our
+Copilot knows them and checks them when a handler asks:
+
+1. **Straight through:** at least 70% of claims handled straight through on the
+   whole held-out set, measured by the straight-through share our evaluations
+   record.
+2. **Accuracy:** at least our accuracy objective in Settings, measured by the
+   accuracy our evaluations record on the whole held-out set.
+3. **Over the limit:** every payout over the approval limit approved by a person.
+   Every claim in our queue paid over the limit carries a handler's sign-off. When
+   none has been paid over the limit yet, this is met, and the answer says why.
+
+To answer a question about them, the Copilot starts an evaluation of the whole
+held-out set with the claim agents in Settings, waits for it, and gives each
+criterion, its target, its figure and whether it is met. Every figure comes from
+our records, worked out in code, never from the model.
+
 ## Not for now
 
 - No sign-up. Our handlers' accounts are set up for them.

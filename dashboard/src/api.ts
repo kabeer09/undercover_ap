@@ -477,6 +477,8 @@ export interface Improvement {
   recipes: RecipeSummary[];
 }
 
+import type { CopilotConversation } from "./copilotTypes";
+
 // Sends a request with the signed-in handler's access token, if any.
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await accessToken();
@@ -516,6 +518,9 @@ const roundPath = (roundId: string) =>
   `${ROUNDS}/${encodeURIComponent(roundId)}`;
 const proposalPath = (roundId: string, proposalId: string) =>
   `${roundPath(roundId)}/proposals/${encodeURIComponent(proposalId)}`;
+const COPILOT = "/api/copilot";
+const copilotPath = (id: string) =>
+  `${COPILOT}/conversations/${encodeURIComponent(id)}`;
 
 export const api = {
   listClaims: () => request<ClaimSummary[]>(CLAIMS),
@@ -569,4 +574,14 @@ export const api = {
     post<Accepted>(`${proposalPath(roundId, proposalId)}/rejection`, {
       reason,
     }),
+  createCopilotConversation: () =>
+    post<CopilotConversation>(`${COPILOT}/conversations`),
+  listCopilotConversations: () =>
+    request<CopilotConversation[]>(`${COPILOT}/conversations`),
+  getCopilotConversation: (id: string) =>
+    request<CopilotConversation>(copilotPath(id)),
+  postCopilotMessage: (id: string, message: string) =>
+    post<{ turn_id: string }>(`${copilotPath(id)}/messages`, { message }),
+  answerCopilotConfirmation: (id: string, answer: "sign_off" | "cancel") =>
+    post<{ turn_id: string }>(`${copilotPath(id)}/answer`, { answer }),
 };

@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { App } from "./App";
+import type { CopilotConversation } from "./copilotTypes";
 import type {
   Claim,
   ClaimSummary,
@@ -76,9 +77,18 @@ export const settings: SettingsPage = {
 
 // Every page is signed in as Dana unless the routes say otherwise.
 export function stubApi(routes: Routes) {
+  const emptyConversation: CopilotConversation = {
+    conversation_id: "conversation-1",
+    handler_id: "HND-01",
+    title: "New conversation",
+    created_at: "2026-11-30T09:00:00+00:00",
+    turns: [],
+  };
   const signedIn: Routes = {
     "GET /api/me": dana,
     "GET /api/settings": settings,
+    "GET /api/copilot/conversations": [],
+    "POST /api/copilot/conversations": emptyConversation,
   };
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
     const answer = { ...signedIn, ...routes }[
