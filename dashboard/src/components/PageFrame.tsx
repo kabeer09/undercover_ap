@@ -8,7 +8,9 @@ import { Header } from "./Header";
 export function PageFrame({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
-      <Header />
+      <ErrorBoundary>
+        <Header />
+      </ErrorBoundary>
       <div className="page-frame">
         <ErrorBoundary>
           <main className="page">{children}</main>
