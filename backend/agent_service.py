@@ -9,6 +9,7 @@ import os
 import uuid
 from functools import cache
 from http import HTTPStatus
+from time import sleep
 from typing import Any
 
 import boto3
@@ -38,7 +39,11 @@ NO_ANSWER = (
     "it went through."
 )
 COULDNT_TAKE = "The agent couldn't take the work: {reason}"
+NOT_READY = "The agent's service is still starting. Try again in a moment."
 ACCEPTED = {"accepted": True}
+# A free service asleep on Render answers 502 from its edge before the request gets
+# to the agent, so the work wasn't started: it's safe to ask again while it wakes.
+RETRIES = (0, 2, 4, 8, 16)
 
 Payload = dict[str, Any]
 
@@ -114,16 +119,25 @@ def take_answer(status: int, body: bytes) -> None:
 
 def post_to_the_laptop(payload: Payload) -> None:
     """Post the payload to the agent's AgentCore app at UNDERCOVER_AGENT, read now,
-    or on the laptop, with the agent's key."""
+    or on the laptop, with the agent's key. A 502 from a sleeping free service is
+    answered before the request arrives, so try again as it starts, then give the
+    handler a reason without the platform's HTML when it doesn't."""
     url = os.getenv(AGENT, LOCAL_AGENT) + INVOCATIONS
     headers = {"Authorization": f"Bearer {the_agents_key()}"}
-    try:
-        response = agent.post(url, json=payload, headers=headers, timeout=TIMEOUT)
-    except NEVER_SENT as error:
-        raise NotTaken(HTTPStatus.SERVICE_UNAVAILABLE, NOT_RUNNING) from error
-    except httpx.TransportError as error:  # sent, then timed out or cut off
-        raise MayHaveStarted() from error
-    take_answer(response.status_code, response.content)
+    for wait in RETRIES:
+        try:
+            response = agent.post(url, json=payload, headers=headers, timeout=TIMEOUT)
+        except NEVER_SENT as error:
+            raise NotTaken(HTTPStatus.SERVICE_UNAVAILABLE, NOT_RUNNING) from error
+        except httpx.TransportError as error:  # sent, then timed out or cut off
+            raise MayHaveStarted() from error
+        if response.status_code != HTTPStatus.BAD_GATEWAY:
+            take_answer(response.status_code, response.content)
+            return
+        if wait != RETRIES[-1]:
+            log.info("The agent's service is starting; asking again in %ss", wait)
+            sleep(wait)
+    raise NotTaken(HTTPStatus.SERVICE_UNAVAILABLE, NOT_READY)
 
 
 def invoke_on_runtime(arn: str, payload: Payload) -> None:

@@ -22,7 +22,7 @@ from botocore.exceptions import (
 )
 
 from backend import agent_service
-from backend.agent_service import NO_ANSWER, NOT_RUNNING
+from backend.agent_service import NO_ANSWER, NOT_READY, NOT_RUNNING
 from backend.tests.claim_requests import held, sign_off
 from backend.tests.rows import newest_run
 from backend.tests.run_requests import start_dispatch
@@ -175,6 +175,42 @@ def test_on_the_laptop_route(client, agent_answers, answer, status, detail):
     assert response.status_code == status
     if detail:
         assert response.json()["detail"] == detail
+
+
+def bad_gateway(request):
+    """Stand in for a sleeping free service's edge, which returns HTML."""
+    return httpx.Response(502, text="<html>Bad Gateway</html>")
+
+
+def test_a_starting_agent_is_asked_again_until_it_takes_the_work(
+    client, agent_answers, monkeypatch
+):
+    waits = []
+    monkeypatch.setattr(agent_service, "sleep", waits.append)
+    answers = iter(
+        [
+            bad_gateway(None),
+            bad_gateway(None),
+            httpx.Response(200, json={"accepted": True}),
+        ]
+    )
+    agent_answers(lambda request: next(answers))
+    assert start_dispatch(client).status_code == 202
+    assert waits == list(agent_service.RETRIES[:2])
+
+
+def test_an_agent_that_stays_down_gives_a_clean_reason(
+    client, agent_answers, monkeypatch
+):
+    waits = []
+    monkeypatch.setattr(agent_service, "sleep", waits.append)
+    agent_answers(bad_gateway)
+    refused = start_dispatch(client)
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == NOT_READY
+    assert waits == list(agent_service.RETRIES[:-1])
+    stopped = client.get(f"/api/runs/{newest_run()}").json()
+    assert (stopped["status"], stopped["stopped_because"]) == ("stopped", NOT_READY)
 
 
 @pytest.mark.parametrize(
