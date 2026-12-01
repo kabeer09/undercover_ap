@@ -113,12 +113,26 @@ describe("the Copilot sidebar", () => {
         ),
       ).toEqual([{ message: "Why?" }]);
     });
-    expect(await screen.findByText("list_claims")).toBeTruthy();
+    expect(await screen.findByText("Looked at the queue")).toBeTruthy();
     expect(
       screen.getAllByRole("link", { name: "CLM-1003" })[0].getAttribute("href"),
     ).toBe("/claims/CLM-1003");
     expect(screen.getByText("3 model calls, $0.02, 4.5s")).toBeTruthy();
     expect(screen.getByText("Signed in as Dana Whitfield")).toBeTruthy();
+  });
+
+  it("explains a step in plain language when it is opened", async () => {
+    stubApi({
+      "GET /api/copilot/conversations": [conversation],
+      "GET /api/copilot/conversations/conversation-1": conversation,
+    });
+    renderSidebar();
+    const step = await screen.findByText("Looked at the queue");
+    fireEvent.click(step);
+    expect(
+      screen.getByText("Listed the claims and where each one stands."),
+    ).toBeTruthy();
+    expect(screen.getByText("Behind the scenes: list_claims")).toBeTruthy();
   });
 
   it("asks for an answer first when a confirmation waits", async () => {
