@@ -30,10 +30,14 @@ NO_ANSWER = (
     "it went through."
 )
 COULDNT_TAKE = "The Copilot couldn't take the work: {reason}"
+NOT_READY = "The Copilot's service is still starting. Try again in a moment."
 ACCEPTED = {"accepted": True}
 # While a Runtime session starts or stops, the call hasn't reached the Copilot, so
 # it is safe to try again.
 RETRIES = (0, 1, 2, 4)
+# A free service asleep on Render answers 502 from its edge before the request gets
+# to the Copilot, so the work wasn't started: it's safe to ask again while it wakes.
+WAKE_UP_RETRIES = (0, 2, 4, 8, 16)
 
 Payload = dict[str, Any]
 
@@ -108,15 +112,24 @@ def status_of(error: ClientError) -> int:
 
 
 def post_to_the_laptop(payload: Payload) -> None:
-    """Post a payload to the Copilot's AgentCore app on the laptop, with no key."""
+    """Post a payload to the Copilot's AgentCore app on the laptop, with no key. A
+    502 from a sleeping free service is answered before the request arrives, so try
+    again as it starts, then give the handler a reason without the platform's HTML."""
     url = os.getenv(COPILOT, LOCAL_COPILOT) + INVOCATIONS
-    try:
-        response = copilot.post(url, json=payload, timeout=TIMEOUT)
-    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
-        raise NotTaken(HTTPStatus.SERVICE_UNAVAILABLE, NOT_RUNNING) from error
-    except httpx.TransportError as error:
-        raise MayHaveStarted() from error
-    take_answer(response.status_code, response.content)
+    for wait in WAKE_UP_RETRIES:
+        try:
+            response = copilot.post(url, json=payload, timeout=TIMEOUT)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
+            raise NotTaken(HTTPStatus.SERVICE_UNAVAILABLE, NOT_RUNNING) from error
+        except httpx.TransportError as error:
+            raise MayHaveStarted() from error
+        if response.status_code != HTTPStatus.BAD_GATEWAY:
+            take_answer(response.status_code, response.content)
+            return
+        if wait != WAKE_UP_RETRIES[-1]:
+            log.info("The Copilot's service is starting; asking again in %ss", wait)
+            sleep(wait)
+    raise NotTaken(HTTPStatus.SERVICE_UNAVAILABLE, NOT_READY)
 
 
 def invoke_on_runtime(arn: str, session_id: str, payload: Payload) -> None:

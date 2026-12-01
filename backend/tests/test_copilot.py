@@ -2,6 +2,8 @@
 
 import httpx
 
+from backend import copilot_service
+from backend.copilot_service import NOT_READY
 from backend.tests import claim_requests
 from backend.tests.sign_in import DANA, MARCUS, signed_in
 
@@ -70,6 +72,53 @@ def test_a_refusal_from_the_copilot_is_recorded_and_passed_on(
     turn = dashboard.get(f"{BASE}/{mine}", headers=signed_in(DANA)).json()["turns"][0]
     assert turn["status"] == "failed"
     assert turn["failure"] == "A turn is already working"
+
+
+def bad_gateway(request):
+    """Stand in for a sleeping free service's edge, which returns HTML."""
+    return httpx.Response(502, text="<html>Bad Gateway</html>")
+
+
+def test_a_starting_copilot_is_asked_again_until_it_takes_the_turn(
+    dashboard, copilot_answers, monkeypatch
+):
+    waits = []
+    monkeypatch.setattr(copilot_service, "sleep", waits.append)
+    answers = iter(
+        [
+            bad_gateway(None),
+            bad_gateway(None),
+            httpx.Response(200, json={"accepted": True}),
+        ]
+    )
+    copilot_answers(lambda request: next(answers))
+    mine = conversation(dashboard)
+    started = dashboard.post(
+        f"{BASE}/{mine}/messages",
+        json={"message": "What needs me today?"},
+        headers=signed_in(DANA),
+    )
+    assert started.status_code == 202
+    assert waits == list(copilot_service.WAKE_UP_RETRIES[:2])
+
+
+def test_a_copilot_that_stays_down_gives_a_clean_reason(
+    dashboard, copilot_answers, monkeypatch
+):
+    waits = []
+    monkeypatch.setattr(copilot_service, "sleep", waits.append)
+    copilot_answers(bad_gateway)
+    mine = conversation(dashboard)
+    refused = dashboard.post(
+        f"{BASE}/{mine}/messages",
+        json={"message": "What needs me today?"},
+        headers=signed_in(DANA),
+    )
+    assert refused.status_code == 503
+    assert refused.json()["detail"] == NOT_READY
+    assert waits == list(copilot_service.WAKE_UP_RETRIES[:-1])
+    turn = dashboard.get(f"{BASE}/{mine}", headers=signed_in(DANA)).json()["turns"][0]
+    assert (turn["status"], turn["failure"]) == ("failed", NOT_READY)
 
 
 def test_steps_a_pause_and_an_answer_are_kept_with_the_turn(dashboard):
